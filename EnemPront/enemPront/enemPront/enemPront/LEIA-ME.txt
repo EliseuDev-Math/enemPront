@@ -1,0 +1,77 @@
+EnemPront - como executar
+=========================
+
+Requisitos: JDK 21 e Docker (para o PostgreSQL local). Internet na primeira execução.
+Esta pasta (a que contém o pom.xml) é a raiz do projeto.
+
+Variáveis de ambiente
+  DB_URL                    URL JDBC do PostgreSQL (padrão jdbc:postgresql://localhost:5432/enempront)
+  DB_USERNAME               usuário do banco (padrão enempront)
+  DB_PASSWORD               senha do banco (obrigatória, sem valor padrão)
+  ENEMPRONT_ADMIN_PASSWORD  senha do administrador (sem ela, uma senha aleatória é gerada e exibida
+                            no console a cada execução)
+  ENEMPRONT_ADMIN_EMAIL     e-mail do administrador (padrão admin@enempront.local)
+  COOKIE_SECURE             true quando servido por HTTPS (obrigatório em hospedagem)
+  PORT                      porta HTTP (padrão 8080; o host define sozinho)
+  DDL_AUTO                  update (padrão) ou validate
+  DB_POOL_SIZE              conexões simultâneas com o banco (padrão 5)
+  ENEMPRONT_TZ              fuso das ofensivas diárias (padrão America/Cuiaba)
+  JAVA_OPTS                 opções da JVM (o Dockerfile já traz valores para 512 MB de RAM)
+
+Executar localmente com Docker (aplicação + PostgreSQL)
+  1. Copie .env.example para .env e preencha DB_PASSWORD e ENEMPRONT_ADMIN_PASSWORD
+     (o arquivo .env não é versionado).
+  2. docker compose up --build
+  3. Acesse http://localhost:8080
+  Os dados ficam no volume pgdata e permanecem após desligar. "docker compose down -v" apaga os dados.
+
+Executar pelo IntelliJ (banco no Docker)
+  1. Com o .env preenchido: docker compose up -d db
+  2. Em Run > Edit Configurations > EnemProntApplication > Environment variables, informe
+     DB_PASSWORD=...;ENEMPRONT_ADMIN_PASSWORD=...
+  3. Execute a classe EnemProntApplication.
+
+Hospedagem gratuita: Render (aplicação) + Neon (PostgreSQL)
+  Motivo da combinação: o PostgreSQL gratuito do Render expira 30 dias após a criação; o do Neon não.
+
+  1. Envie o projeto ao GitHub (git add . ; git commit ; git push).
+  2. Neon (neon.com): crie conta e um projeto. Anote host, banco, usuário e senha da conexão direta
+     (host sem "-pooler"). Monte a URL:
+       DB_URL = jdbc:postgresql://HOST/BANCO?sslmode=require
+  3. Render (render.com): New > Web Service > selecione o repositório.
+       Language ........ Docker
+       Root Directory .. EnemPront/enemPront/enemPront
+       Instance Type ... Free
+       Region .......... mesma região geográfica do banco (por exemplo, EUA Leste)
+       Health Check .... /login
+  4. Em Environment, cadastre:
+       DB_URL, DB_USERNAME, DB_PASSWORD (dados do Neon)
+       ENEMPRONT_ADMIN_PASSWORD (senha forte de sua escolha)
+       COOKIE_SECURE = true
+  5. Deploy. Na primeira inicialização as tabelas e os dados iniciais são criados sozinhos.
+     Acesse a URL .onrender.com; o administrador entra em /admin-login.
+
+  Limites do plano gratuito (conferidos em 30/11/2026; podem mudar)
+    - Render: o serviço dorme após 15 minutos sem acesso e leva cerca de 1 minuto para acordar;
+      750 horas gratuitas por mês; sem disco persistente (por isso o banco é externo).
+    - Neon: 1 GB por projeto, 100 horas de computação por mês, computação suspensa após 5 minutos
+      sem uso (a primeira consulta depois disso é um pouco mais lenta).
+    - Sessões de login ficam em memória: reiniciar ou acordar o serviço exige novo login.
+
+Administrador
+  Entrada em /admin-login. O administrador cadastra questões e gabaritos, tópicos, áreas e edições,
+  e consulta o relatório de usuários.
+
+Segurança
+  Senhas com BCrypt (custo 12); política: mínimo 8 caracteres, 1 número e 1 caractere especial.
+  Bloqueio temporário de login após 5 falhas seguidas no mesmo e-mail (15 minutos).
+  Proteção CSRF, cookie de sessão HttpOnly/SameSite, sessão renovada no login e expirando em 30 minutos.
+  Cabeçalhos de segurança (CSP, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy).
+  Acesso separado por perfil (aluno/administrador), contas inativas bloqueadas em tempo real,
+  consultas parametrizadas (JPA) e saída HTML escapada pelo Thymeleaf.
+  Credenciais do banco e do administrador somente por variável de ambiente, nunca no repositório.
+  Container executado com usuário sem privilégios; conexão com o banco em nuvem criptografada (sslmode=require).
+
+Dados iniciais
+  Na primeira execução são criadas as 4 áreas do ENEM, as edições 2009/2012/2019 e 3 questões de exemplo.
+  Novas questões são cadastradas em /admin/questoes.
