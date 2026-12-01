@@ -38,4 +38,11 @@ class SenhaPolicyTest {
         assertFalse(SenhaPolicy.violacoes(null).isEmpty());
         assertFalse(SenhaPolicy.violacoes("a1@" + "x".repeat(70)).isEmpty());
     }
+
+    @Test
+    void rejeitaSenhaQueExcedeOLimiteDeBytesDoBcrypt() {
+        String acentuada = "a1@" + "ç".repeat(40);
+        assertTrue(acentuada.length() <= SenhaPolicy.TAMANHO_MAXIMO);
+        assertFalse(SenhaPolicy.violacoes(acentuada).isEmpty());
+    }
 }
